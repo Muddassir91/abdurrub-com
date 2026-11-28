@@ -4,3 +4,6 @@
 node_modules/
 .env
 .env.local
+
+# Private content system (client data); lives in Google Drive, not on the public site
+x-article-engine/
