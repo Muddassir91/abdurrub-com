@@ -190,6 +190,25 @@ def main():
         bad("graphics (text animations, stickers, motion graphics)",
             "pip install playwright && python -m playwright install chromium")
 
+    # watching references (optional: skipped with a note when missing)
+    try:
+        import numpy  # noqa: F401
+        ok("watch: hearing (numpy)", "music bed, BPM, SFX at cuts/text")
+    except ImportError:
+        print("  [optional] watch: hearing skipped until: pip install numpy")
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import watch
+    eng = watch.ocr_engine()
+    if eng:
+        ok("watch: reading on-screen text", eng)
+    else:
+        print("  [optional] watch: on-screen text skipped until: pip install rapidocr-onnxruntime")
+    if watch.gemini_key():
+        ok("watch: Gemini key found", "used with --gemini" + (" and by default" if cfg.get("watch_gemini") else ""))
+    else:
+        print("  [optional] watch: no Gemini key. For a full audio read (music style, every SFX) put\n"
+              f"             GEMINI_API_KEY=... in {vc.CONFIG_PATH.parent / '.env'} (free: https://aistudio.google.com/apikey)")
+
     vc.save_config(cfg)
     print(f"\nconfig saved: {vc.CONFIG_PATH}")
     print("READY" if all_ok else "NOT READY: install the missing pieces above, then run this again.")

@@ -41,8 +41,11 @@ One-line summary: <e.g. "fast, punchy talking-head reel: jump cut every ~1.3 s, 
 
 ## Audio
 - Voice normalised to <-14> LUFS; voice tone <natural / bright / heavily compressed>
-- Music: <none / bed ~15 dB under voice, louder in the first 5 s>; style of music: <guess / unknown>
-- SFX: <pop on every text, whoosh on B-roll, riser before the reveal>
+- Music: <none / bed ~15 dB under voice, louder in the first 5 s>; style: <genre, mood, ~BPM, vocals or not>
+  (a search brief for royalty-free libraries); changes: <drops on the reveal at ~40%, louder on the CTA>
+- Cuts to the beat: <yes, ~70% on the beat / no>
+- SFX: <pop on 9/10 text pops, whoosh into every B-roll, riser before the reveal, ding on numbers>;
+  level <quiet, under the voice>; types we still need in Assets/SFX: <...>
 
 ## Ending
 - <cut right on the last word / CTA line "follow for part 2" / loops to the start>

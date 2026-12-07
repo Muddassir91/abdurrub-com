@@ -43,7 +43,8 @@ Video Studio/
 
 | You say | What happens |
 |---|---|
-| "Learn this style: <reel link>. Call it punchy." | Downloads it and studies it second by second: cuts, captions, text pops, stickers, B-roll, zooms, music. Writes a detailed style prompt into the Brand Kit |
+| "Learn this style: <reel link>. Call it punchy." | Downloads it and **watches** it second by second: cuts, captions, every on-screen text, stickers, B-roll, zooms. It also **listens**: music level, tempo and drops, cuts on the beat, and which sound effects land on which cuts and text. Then it writes a detailed style prompt into the Brand Kit |
+| "Learn this style with Gemini: <link>" | Also lets Google Gemini watch and listen to the whole video: music genre and mood, every SFX with its timestamp, transitions and animations. Needs a free Gemini key (see `reference/setup.md`). The video is sent to Google |
 | "Learn from my approved videos." | Same for your own videos in `Approved Videos/`; the common parts become brand-kit rules |
 | "Edit Day 6 as a reel." | Transcribes, cuts pauses/ums/retakes (keeps your last clean take), cleans the voice, plans 2–4 s beats, builds captions, graphics, B-roll, SFX and music, checks its own work, then renders draft 1 |
 | "Edit Day 6 as a long YouTube video." | 16:9; your face in a panel on the right, visuals on the left; `.srt` captions for upload |

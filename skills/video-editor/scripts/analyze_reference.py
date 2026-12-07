@@ -13,6 +13,9 @@ Produces references/NAME/analysis/:
                        screen when (text, stickers, B-roll, zooms). The main sheets for a scene-by-scene read.
   cuts_01.jpg ...      frame BEFORE | AFTER for each sampled cut, 2 cuts per row, in time order
   transcript.json/.txt words with timings (if whisper is set up)
+  sound.md / onscreen.md / gemini.md   from watch.py: what it HEARS (music bed, tempo, SFX at cuts and
+                       text), every on-screen TEXT (time, position, size, colour), and with --gemini an
+                       editor's breakdown by a model that watched + listened to the whole video
 A file inside "Approved Videos/" is analysed in place (Approved Videos/NAME/analysis/), as your own
 polished example: learn from it into the brand kit.
 Then LOOK at every image and write Brand Kit/styles/NAME.md + .json (see reference/analyze-reference.md).
@@ -128,6 +131,11 @@ def main():
     ap.add_argument("--cookies-from-browser")
     ap.add_argument("--no-transcribe", action="store_true")
     ap.add_argument("--lang", default="auto")
+    ap.add_argument("--no-watch", action="store_true", help="skip watch.py (sound map, on-screen text, Gemini)")
+    g = ap.add_mutually_exclusive_group()
+    g.add_argument("--gemini", action="store_true", default=None,
+                   help="also let Gemini watch + listen (uploads the video to Google; needs GEMINI_API_KEY)")
+    g.add_argument("--no-gemini", dest="gemini", action="store_false")
     a = ap.parse_args()
 
     ws = vc.find_workspace(a.root)
@@ -187,8 +195,8 @@ def main():
     seconds = sorted(p.name for p in out.glob("seconds_*.jpg"))
     sample = cuts
     if len(cuts) > a.max_pairs:
-        step = len(cuts) / a.max_pairs
-        sample = [cuts[int(i * step)] for i in range(a.max_pairs)]
+        every = len(cuts) / a.max_pairs
+        sample = [cuts[int(i * every)] for i in range(a.max_pairs)]
     k = 0
     for c in sample:
         grab(video, c["t"] - 0.12, tmp / f"p{k:04d}.jpg", tw)
@@ -269,9 +277,39 @@ def main():
     md += ["", "## All cut times", "", ", ".join(vc.fmt_time(c["t"], 1) for c in cuts) or "(none)"]
     if words:
         md += ["", "Transcript with timings: transcript.txt"]
+    if not a.no_watch:
+        import watch
+        print("  watching (sound + on-screen text) ...", flush=True)
+        w = watch.watch(video, out, words, [c["t"] for c in cuts], gemini=a.gemini)
+        data["watch"] = w
+        vc.save_json(out / "analysis.json", data)
+        md += ["", "## Watched (read these too)", ""]
+        snd = vc.load_json(out / "sound.json", {})
+        if snd and not snd.get("note"):
+            tp = snd.get("tempo") or {}
+            hc = snd.get("hits_at_cuts") or []
+            ht = snd.get("hits_at_text") or []
+            md.append(f"- sound.md: music bed {snd.get('bed_under_voice_db')} dB under voice, hook boost "
+                      f"{snd.get('hook_boost_db')} dB, tempo {tp.get('bpm')} BPM"
+                      f"{' (steady)' if tp.get('steady_pulse') else ''}, cuts on beat {tp.get('cuts_on_beat')}, "
+                      f"sound hits on {sum(h['hit'] for h in hc)}/{len(hc)} cuts and {sum(h['hit'] for h in ht)}/{len(ht)} "
+                      f"text graphics, {len(snd.get('events') or [])} SFX candidates")
+        elif snd:
+            md.append(f"- sound.md: {snd['note']}")
+        ons = vc.load_json(out / "onscreen.json", {})
+        if ons:
+            md.append(f"- onscreen.md: {len(ons.get('spans', []))} on-screen texts with time, position, size, colour"
+                      if not ons.get("note") else f"- onscreen.md: {ons['note']}")
+        if (out / "gemini.md").exists():
+            md.append("- gemini.md: Gemini watched AND listened: music, every SFX, transitions, animations (verify on frames)")
+        elif isinstance(w.get("gemini"), str):
+            md.append(f"- Gemini: {w['gemini']}")
+        else:
+            md.append("- Gemini: off (Claude can't hear music/SFX type directly; turn on with --gemini for a full audio read)")
     (out / "analysis.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     print("\n".join(md[:12]))
-    print(f"\nanalysis written to {out}\nNEXT: read analysis.md, then look at hook.jpg, overview.jpg, every seconds_*.jpg and every cuts_*.jpg")
+    print(f"\nanalysis written to {out}\nNEXT: read analysis.md, sound.md, onscreen.md (and gemini.md if present), then look at "
+          "hook.jpg, overview.jpg, every seconds_*.jpg and every cuts_*.jpg")
 
 
 if __name__ == "__main__":

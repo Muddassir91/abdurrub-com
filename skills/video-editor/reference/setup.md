@@ -5,7 +5,16 @@
 `whisper_backend`, `claude`, optional `chromium_path`). Override any of them with `--set key=value`.
 
 Graphics (text animations, stickers, motion graphics) need Playwright and a Chromium:
-`pip install playwright && python -m playwright install chromium`. An installed Google Chrome / Edge also
+`pip install playwright && python -m playwright install chromium`.
+
+**Watching references** (`watch.py`, run by analyze_reference): `pip install numpy rapidocr-onnxruntime`
+(hearing: music bed, BPM, SFX; reading: on-screen text). Both are optional; without them those parts are
+skipped with a note. Optional **Gemini** (watches AND listens, so it can name the music style and every
+SFX): get a free key at https://aistudio.google.com/apikey and save it as one line,
+`GEMINI_API_KEY=...`, in `~/.video-editor/.env` (on macOS/Linux, then `chmod 600 ~/.video-editor/.env`).
+Never paste the key into the chat. Videos analysed with `--gemini` are uploaded to Google and deleted again
+after the answer. Optional settings in `~/.video-editor/config.json`: `"watch_gemini": true` (always use
+it), `"gemini_model": "..."` (default: a current Flash model; it falls back to the newest one automatically). An installed Google Chrome / Edge also
 works (found automatically, or `--set chromium_path=...`). Without it everything else still works; overlays of
 HTML types fail with a clear message.
 

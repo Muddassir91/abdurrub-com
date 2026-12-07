@@ -1,8 +1,9 @@
 # Reverse-engineering a reference video
 
 Goal: turn "edit it like this" into rules precise enough that two editors following them would produce
-nearly the same cut. You can't hear the video. You have numbers (analysis.md), a transcript with word
-timings, and frames. Use all three.
+nearly the same cut, visuals AND sound. You can't hear the video yourself, so the analysis watches and listens
+for you: numbers (analysis.md), the sound map (sound.md), every on-screen text (onscreen.md), a transcript
+with word timings, frames, and optionally a breakdown by Gemini, which can hear (gemini.md). Use all of them.
 
 ## Reading the outputs
 
@@ -27,6 +28,23 @@ timings, and frames. Use all three.
   - **graphic or text card**
   - "soft" cuts are low-confidence detections. If before and after look identical, it's a false positive:
     ignore it.
+- **sound.md** (measured, no AI): level of the music/ambience bed between words and how far under the voice it
+  sits; hook boost (bed louder in the first 5 s?); tempo in BPM with "steady pulse" when there is music with a
+  beat; % of cuts on the beat vs chance (much higher = cut to the music); bed jumps (music comes in, drops,
+  stops); for every cut and every text graphic whether a non-speech sound hit lands there and its rough type
+  (pop/tap, click/tick, whoosh/swish, riser/swell, boom, hit); other sounds that stand out (SFX candidates).
+  Types are guesses. To check one, render a spectrogram:
+  `ffmpeg -ss T -t 1 -i FILE -lavfi showspectrumpic=s=800x300 /tmp/s.png` and look at it. A whoosh is a
+  broad noise band that swells; a pop or click is a thin vertical line; a riser climbs; a boom is low and wide.
+- **onscreen.md** (OCR): every text with start–end time, position (x, y as fractions), approximate size in px
+  at the video's resolution, colour, and whether it's a caption (matches the speech, sits in the caption
+  band) or a text graphic. Use it for exact words, timing, how long text stays, and how often a graphic
+  appears. Emoji and stickers are not read: get those from the frames.
+- **gemini.md** (only with `--gemini`): a model that watched and listened to the whole video describes the
+  hook, a beat-by-beat timeline, transitions, text animations, music (genre, mood, BPM, entries/drops,
+  ducking), every SFX with a timestamp, voice processing, and a recipe. It is good at audio and motion, which
+  frames can't show; it can be wrong about exact times and numbers. Verify against the frames and sound.md,
+  and prefer measured numbers.
 - **transcript.txt**: wpm, how long the pauses are (tight edits leave about 0.1–0.2 s between phrases), whether
   sentences start right at a cut.
 
@@ -55,10 +73,20 @@ If the sheets aren't enough, extract specific frames:
 - Colour, highlight colour (the active word), stroke colour and thickness (`outline` px at PlayRes), shadow,
   box background (`box: true`, `box_color`), UPPERCASE or not, animation (`pop` / `fade` / `none`).
 
-**Audio**
+**Audio** (sound.md, gemini.md)
 - Integrated loudness (most reels are −14 to −9 LUFS; we normalise to `audio.loudnorm`).
-- Music bed: from "audio bed" in analysis.md. Present → note its level relative to the voice
-  (`audio.music_db` about −20 to −28). You can't identify the track; say that.
+- Music bed: sound.md's bed level vs voice → `music.db` (bed 12–18 dB under the voice ≈ `-22` to `-26`).
+  Hook boost ≥ 2.5 dB → `music.hook_boost`. Bed jumps → music cues (`edl.py music cue`) at the matching
+  moments in the new edit (a drop on the reveal, louder on the CTA).
+- Music style: genre/mood/BPM from gemini.md; otherwise BPM + "steady pulse" from sound.md and say the genre is
+  unknown. Write it as a brief the user can search royalty-free libraries with ("upbeat lo-fi hip-hop, ~90 BPM,
+  no vocals"). You can't identify the track and must never download it.
+- Cutting to the beat: cuts on the beat well above chance → note it as a rule and line cuts up with the beat
+  of the chosen track.
+- SFX rules: from "Sound at cuts" and "Sound when on-screen text appears" (e.g. 9/10 text pops have a pop →
+  `sfx.on_text: pop`; most cuts to B-roll have a whoosh → `sfx.on_broll: whoosh`), plus gemini.md's SFX list.
+  Note any SFX type we don't have in `Assets/SFX` so the user can add it (ding, cash register, camera
+  shutter, typing...).
 
 **Structure**
 - Hook: first line, on-screen text, how fast the first cut comes.
