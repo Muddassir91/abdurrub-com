@@ -1,0 +1,37 @@
+{
+  "name": "short-default",
+  "format": "short",
+  "output": { "width": 1080, "height": 1920, "fps": 30, "crf": 20, "preset": "medium" },
+  "cut": {
+    "max_gap": 0.30,
+    "lead": 0.06,
+    "tail": 0.12,
+    "remove_fillers": true,
+    "remove_retakes": true,
+    "retake_similarity": 0.7,
+    "phrase_gap": 0.45,
+    "silence_db": -35,
+    "trim_ends": true
+  },
+  "zoom": { "pattern": "alternate", "levels": [1.0, 1.12], "every": 1, "cx": 0.5, "cy": 0.42 },
+  "captions": {
+    "enabled": true,
+    "burn": true,
+    "words": 3,
+    "max_chars": 18,
+    "font": "Arial Black",
+    "size": 82,
+    "bold": true,
+    "uppercase": false,
+    "color": "#FFFFFF",
+    "highlight": "#FFE14D",
+    "outline_color": "#000000",
+    "outline": 6,
+    "shadow": 2,
+    "position_y": 0.66,
+    "animation": "pop",
+    "srt_words": 8,
+    "srt_max_chars": 42
+  },
+  "audio": { "loudnorm": -14, "fade_ms": 12, "music_db": -24, "duck": true }
+}
