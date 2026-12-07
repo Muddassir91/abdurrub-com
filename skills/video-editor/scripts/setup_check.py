@@ -166,6 +166,30 @@ def main():
         print("  [info] claude CLI not on PATH: dashboard chat disabled (notes still work).\n"
               "         Install: npm install -g @anthropic-ai/claude-code")
 
+    # graphics layer: Playwright + a Chromium it can launch
+    try:
+        import playwright  # noqa: F401
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import graphics as gx
+        from playwright.sync_api import sync_playwright
+        launched = None
+        with sync_playwright() as pw:
+            for opts in gx.launch_options():
+                try:
+                    b = pw.chromium.launch(**opts)
+                    b.close()
+                    launched = opts.get("executable_path", "playwright chromium")
+                    break
+                except Exception:
+                    continue
+        if launched:
+            ok("graphics (Playwright + Chromium)", str(launched))
+        else:
+            bad("graphics: Chromium", "python -m playwright install chromium")
+    except ImportError:
+        bad("graphics (text animations, stickers, motion graphics)",
+            "pip install playwright && python -m playwright install chromium")
+
     vc.save_config(cfg)
     print(f"\nconfig saved: {vc.CONFIG_PATH}")
     print("READY" if all_ok else "NOT READY: install the missing pieces above, then run this again.")

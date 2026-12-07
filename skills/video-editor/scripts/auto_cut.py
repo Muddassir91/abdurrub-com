@@ -4,7 +4,7 @@
 
   python auto_cut.py --project NAME [--dry-run] [--max-gap 0.3] [--no-retakes] [--no-fillers]
 
-Writes edit.json segments (old one backed up to edit.json.bak) and projects/NAME/cut_report.md.
+Writes edit.json segments (old one backed up to edit.json.bak) and Projects/NAME/cut_report.md.
 Always read cut_report.md afterwards: it lists every removed take so you can restore a wrong one.
 """
 import argparse

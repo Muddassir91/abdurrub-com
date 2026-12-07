@@ -2,7 +2,12 @@
 
 `python SKILL/scripts/setup_check.py` reports what is missing and saves the paths it found to
 `~/.video-editor/config.json` (keys: `ffmpeg`, `ffprobe`, `yt-dlp`, `whisper_bin`, `whisper_model`,
-`whisper_backend`, `claude`). Override any of them with `--set key=value`.
+`whisper_backend`, `claude`, optional `chromium_path`). Override any of them with `--set key=value`.
+
+Graphics (text animations, stickers, motion graphics) need Playwright and a Chromium:
+`pip install playwright && python -m playwright install chromium`. An installed Google Chrome / Edge also
+works (found automatically, or `--set chromium_path=...`). Without it everything else still works; overlays of
+HTML types fail with a clear message.
 
 ## macOS (Homebrew)
 ```
@@ -26,6 +31,12 @@ Open a NEW terminal after winget installs so PATH updates, then re-run setup_che
 
 ## Linux
 `sudo apt install ffmpeg`, `pip install -U yt-dlp faster-whisper` (or build whisper.cpp).
+
+## Languages
+`large-v3-turbo` is multilingual (Hindi, Urdu, Hinglish, Arabic, ...). Pass `--lang hi` (etc.) to
+transcribe.py when auto-detect picks the wrong language. Whisper writes Hindi in Devanagari; for Roman-script
+Hinglish captions, rewrite the words in `Projects/P/transcripts/*.json` (keep the timings) or use
+`edl.py word`, and write the rule into the brand kit.
 
 ## Dashboard chat
 Needs the `claude` CLI (Claude Code) on PATH and logged in. The desktop app's Code tab and the terminal

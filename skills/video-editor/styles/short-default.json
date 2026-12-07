@@ -1,9 +1,15 @@
 {
   "name": "short-default",
   "format": "short",
-  "output": { "width": 1080, "height": 1920, "fps": 30, "crf": 20, "preset": "medium" },
+  "output": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "crf": 20,
+    "preset": "medium"
+  },
   "cut": {
-    "max_gap": 0.30,
+    "max_gap": 0.3,
     "lead": 0.06,
     "tail": 0.12,
     "remove_fillers": true,
@@ -13,7 +19,16 @@
     "silence_db": -35,
     "trim_ends": true
   },
-  "zoom": { "pattern": "alternate", "levels": [1.0, 1.12], "every": 1, "cx": 0.5, "cy": 0.42 },
+  "zoom": {
+    "pattern": "alternate",
+    "levels": [
+      1.0,
+      1.12
+    ],
+    "every": 1,
+    "cx": 0.5,
+    "cy": 0.42
+  },
   "captions": {
     "enabled": true,
     "burn": true,
@@ -33,5 +48,45 @@
     "srt_words": 8,
     "srt_max_chars": 42
   },
-  "audio": { "loudnorm": -14, "fade_ms": 12, "music_db": -24, "duck": true }
+  "audio": {
+    "loudnorm": -14,
+    "fade_ms": 12,
+    "music_db": -24,
+    "duck": true,
+    "voice": {
+      "clean": true,
+      "highpass": 80,
+      "denoise": 10,
+      "mud_hz": 250,
+      "mud_cut_db": -3,
+      "presence_hz": 3500,
+      "presence_db": 3,
+      "deess": true,
+      "compress": true
+    },
+    "music_hook_boost": {
+      "db": 4,
+      "seconds": 5
+    }
+  },
+  "sfx": {
+    "db": -8,
+    "on_text": "pop",
+    "on_sticker": "pop",
+    "on_graphic": "click",
+    "on_broll": "whoosh",
+    "on_zoom": null
+  },
+  "frame": {
+    "layout": "fill",
+    "panel_width": 0.42,
+    "margin": 0.04,
+    "bg": "#111111",
+    "bg_image": null,
+    "panel_fill": true
+  },
+  "graphics": {
+    "text_size": 96,
+    "hook_clear": 3.0
+  }
 }

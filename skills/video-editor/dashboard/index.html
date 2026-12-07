@@ -17,7 +17,7 @@ button:hover{border-color:#3a4250} button.primary{background:var(--acc);color:#0
 button.ghost{background:transparent;border-color:transparent} button:disabled{opacity:.45;cursor:default}
 select,input,textarea{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
 textarea{resize:none}
-.app{display:grid;height:100vh;grid-template-columns:230px 1fr 400px;grid-template-rows:46px 1fr 270px}
+.app{display:grid;height:100vh;grid-template-columns:230px 1fr 420px;grid-template-rows:46px 1fr 280px}
 header{grid-column:1/4;display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:1px solid var(--line);background:var(--panel)}
 .logo{font-weight:800;letter-spacing:.3px} .logo span{color:var(--acc)}
 .spacer{flex:1} .badge{font-size:11px;padding:2px 7px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);color:var(--mute)}
@@ -43,7 +43,7 @@ video{max-width:100%;max-height:100%;background:#000;border-radius:6px;box-shado
 .scroll{flex:1;overflow-x:auto;overflow-y:hidden;position:relative}
 .tracks{position:relative;height:100%;cursor:text}
 .track{position:relative;border-bottom:1px solid #1d2129;overflow:hidden}
-.h-ruler{height:24px}.h-video{height:58px}.h-seg{height:30px}.h-cap{height:30px}.h-wave{height:44px}.h-notes{height:24px}
+.h-ruler{height:24px}.h-video{height:52px}.h-seg{height:28px}.h-cap{height:26px}.h-ov{height:26px}.h-wave{height:36px}.h-notes{height:22px}
 .tick{position:absolute;top:0;height:100%;border-left:1px solid #2b313c;font-size:10px;color:var(--mute);padding-left:3px;font-family:var(--mono)}
 .tick.minor{height:30%;top:70%}
 .thumb{position:absolute;top:2px;height:54px;background-repeat:no-repeat;border-right:1px solid #0006}
@@ -88,6 +88,25 @@ video{max-width:100%;max-height:100%;background:#000;border-radius:6px;box-shado
 .modal.on{display:flex}.modal .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;width:min(760px,90vw);max-height:80vh;overflow:auto;padding:16px;white-space:pre-wrap;font-family:var(--mono);font-size:12px}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--good);margin-right:6px;animation:p 1s infinite}
 @keyframes p{50%{opacity:.25}}
+.ov{position:absolute;top:3px;height:20px;border-radius:4px;font-size:10px;padding:2px 5px;overflow:hidden;white-space:nowrap;background:#4a3514;border:1px solid #8a6420;color:#ffe2a8}
+.ov.broll{background:#14402e;border-color:#23805a;color:#b8f5d8}
+.badge.ok{color:#04222a;background:var(--good);border-color:var(--good);font-weight:700}
+.warn{color:var(--warn);font-size:11px;padding:4px 8px;white-space:normal}
+.sb{flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:10px}
+.sbtop{padding:10px;border-bottom:1px solid var(--line);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.card{border:1px solid var(--line);border-radius:10px;background:var(--panel2);overflow:hidden}
+.card.approved{border-color:#1f6f52}.card.rejected{border-color:#7f2d2d}.card.cutout{opacity:.5}
+.card .top{display:flex;gap:10px;padding:8px}
+.card img{width:96px;border-radius:6px;cursor:pointer;flex:none;background:#000;align-self:flex-start}
+.card .meta{flex:1;min-width:0;font-size:12px}
+.card .meta b{font-size:13px}.card .meta .tm{font-family:var(--mono);color:var(--acc);cursor:pointer;font-size:11px}
+.card .meta div{margin-top:3px;color:#cfd3da}.card .meta small{color:var(--mute);text-transform:uppercase;font-size:9.5px;letter-spacing:.6px;margin-right:4px}
+.card .acts{display:flex;gap:6px;padding:0 8px 8px;align-items:center}
+.card .acts input{flex:1;font-size:12px;padding:4px 7px}
+.card .fb{padding:0 8px 8px;color:var(--warn);font-size:12px}
+.st{font-size:10px;padding:1px 6px;border-radius:99px;border:1px solid var(--line);color:var(--mute);margin-left:6px}
+.st.approved{color:var(--good);border-color:#1f6f52}.st.rejected{color:var(--bad);border-color:#7f2d2d}
+.qa img{width:100%;margin-bottom:8px;border-radius:6px}
 kbd{font-family:var(--mono);font-size:10px;border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--mute)}
 </style>
 </head>
@@ -100,9 +119,12 @@ kbd{font-family:var(--mono);font-size:10px;border:1px solid var(--line);border-r
     <span id="dirty" class="badge dirty" style="display:none" title="edit.json has changes that are not rendered yet">unrendered changes</span>
     <span id="busy" class="badge" style="display:none"><span class="dot"></span>working</span>
     <div class="spacer"></div>
+    <span id="apprBadge" class="badge ok" style="display:none">APPROVED</span>
     <button id="btnReport">Cut report</button>
+    <button id="btnQA" title="1-frame-per-second contact sheet of this version (red box = face)">QA sheet</button>
     <button id="btnDraft">Render draft</button>
-    <button id="btnFinal" class="primary">Render final</button>
+    <button id="btnFinal">Render final</button>
+    <button id="btnApprove" class="primary" title="Copy this version to Exports/ and update the brand kit">Approve &amp; export</button>
     <span id="claudeBadge" class="badge">claude</span>
   </header>
 
@@ -140,7 +162,7 @@ kbd{font-family:var(--mono);font-size:10px;border:1px solid var(--line);border-r
     <div class="tlwrap">
       <div class="labels">
         <div class="h-ruler"></div><div class="h-video">Video</div><div class="h-seg">Cuts</div>
-        <div class="h-cap">Captions</div><div class="h-wave">Audio</div><div class="h-notes">Notes</div>
+        <div class="h-cap">Captions</div><div class="h-ov">Graphics</div><div class="h-wave">Audio</div><div class="h-notes">Notes</div>
       </div>
       <div class="scroll" id="scroll">
         <div class="tracks" id="tracks">
@@ -148,6 +170,7 @@ kbd{font-family:var(--mono);font-size:10px;border:1px solid var(--line);border-r
           <div class="track h-video" id="tVideo"></div>
           <div class="track h-seg" id="tSeg"></div>
           <div class="track h-cap" id="tCap"></div>
+          <div class="track h-ov" id="tOv"></div>
           <div class="track h-wave" id="tWave"></div>
           <div class="track h-notes" id="tNotes"></div>
           <div class="playhead" id="ph"></div>
@@ -157,7 +180,7 @@ kbd{font-family:var(--mono);font-size:10px;border:1px solid var(--line);border-r
   </section>
 
   <section class="right">
-    <div class="tabs"><button id="tabChat" class="on">Chat with Claude</button><button id="tabNotes">Notes <span id="noteCount"></span></button></div>
+    <div class="tabs"><button id="tabChat" class="on">Chat with Claude</button><button id="tabSB">Storyboard</button><button id="tabNotes">Notes <span id="noteCount"></span></button></div>
     <div class="pane on" id="paneChat">
       <div class="msgs" id="msgs"></div>
       <div class="composer">
@@ -169,6 +192,10 @@ kbd{font-family:var(--mono);font-size:10px;border:1px solid var(--line);border-r
         </div>
         <label style="color:var(--mute);font-size:11px"><input type="checkbox" id="newSess"> start a fresh Claude session</label>
       </div>
+    </div>
+    <div class="pane" id="paneSB">
+      <div class="sbtop"><button id="bSBsend" class="primary">Send feedback → next draft</button><button id="bSBplan">Plan / refresh beats</button><span class="spacer"></span><small style="color:var(--mute)" id="sbInfo"></small></div>
+      <div class="sb" id="sb"></div>
     </div>
     <div class="pane" id="paneNotes">
       <div class="notes" id="notes"></div>
@@ -219,6 +246,10 @@ async function loadProject(v){
   $('verSel').innerHTML = d.versions.length ? d.versions.slice().reverse().map(x=>`<option value="${x.n}">v${x.n}${x.draft?' (draft)':''} · ${fmt(x.duration,0)}</option>`).join('') : '<option>not rendered</option>';
   if (d.version) $('verSel').value = d.version.n;
   $('dirty').style.display = d.dirty ? '' : 'none';
+  $('apprBadge').style.display = d.version?.approved ? '' : 'none';
+  $('btnApprove').disabled = !d.version || d.version.draft || d.version.approved;
+  $('btnApprove').title = !d.version ? 'Render first' : d.version.draft ? 'Drafts cannot be exported: render final first' : d.version.approved ? 'Already approved' : 'Copy this version to Exports/ and update the brand kit';
+  if ($('paneSB').classList.contains('on')) loadSB();
   if (!S.preview){
     const src = d.version ? media(d.version.file) + '?v=' + d.version.n : '';
     if (vid.dataset.src !== src){ vid.dataset.src = src; vid.src = src; if (keepV === d.version?.n) vid.currentTime = keepT; }
@@ -238,7 +269,9 @@ function renderSide(){
       <div class="item"><small>cuts</small> ${d.layout.length} · ${fmt(d.duration,1)}</div>
       <h4>Versions</h4>` + (d.versions.slice().reverse().map(x=>`<div class="item ${d.version&&x.n===d.version.n&&!S.preview?'sel':''}" data-ver="${x.n}" title="${esc(x.summary||'')}">v${x.n}${x.draft?' <small>draft</small>':''} <small>${esc(x.summary||x.created||'')}</small></div>`).join('') || '<div class="item"><small>none yet</small></div>');
   }
-  h += `<h4>Raw footage</h4>${list(w.raw)}<h4>References</h4>${list(w.references)}<h4>Exports</h4>${list(w.exports)}`;
+  if (d?.version?.warnings?.length) h += `<h4>Warnings (v${d.version.n})</h4>` + d.version.warnings.map(x=>`<div class="warn">⚠ ${esc(x)}</div>`).join('');
+  h += `<h4>Raw</h4>` + ((w.raw||[]).map(f=>`<div class="item" title="${esc(f.path)}">📁 ${esc(f.name)} <small>${f.videos} video${f.videos==1?'':'s'}, ${f.files} files</small></div>`).join('') || '<div class="item"><small>empty: make Raw/&lt;video name&gt;/</small></div>');
+  h += `<h4>References</h4>${list(w.references)}<h4>Approved videos</h4>${list(w.approved)}<h4>Exports</h4>${list(w.exports)}`;
   h += `<h4>Styles</h4>` + ((w.styles||[]).map(s=>`<div class="item">${esc(s)}</div>`).join('') || '<div class="item"><small>none yet</small></div>');
   $('side').innerHTML = h;
   $('side').querySelectorAll('[data-ver]').forEach(e=>e.onclick=()=>{ S.preview=null; $('srclabel').style.display='none'; vid.dataset.src=''; loadProject(e.dataset.ver); });
@@ -266,7 +299,7 @@ function buildTimeline(){
   let v='';
   const ver = d.version;
   if (ver && ver.filmstrip){
-    const url = media(`projects/${d.name}/versions/${ver.filmstrip}`) + '?n=' + ver.n;
+    const url = media(`${d.dir}/versions/${ver.filmstrip}`) + '?n=' + ver.n;
     const th = 54, tw = th * ver.thumb_w / ver.thumb_h, n = ver.thumbs;
     const slots = Math.ceil(W / tw);
     for(let i=0;i<slots;i++){ const t=(i*tw + tw/2)/S.pps; const idx=Math.min(n-1, Math.floor(t/dur*n));
@@ -278,8 +311,11 @@ function buildTimeline(){
   $('tSeg').innerHTML = d.layout.map(s=>`<div class="seg" style="left:${s.start*S.pps}px;width:${Math.max(2,(s.end-s.start)*S.pps-1)}px" title="${esc(s.id)} · source ${esc(s.src)} ${fmt(s.in)}–${fmt(s.out)}${s.zoom!=1?' · zoom '+s.zoom:''}\n${esc(s.text)}"><b>${esc(s.id)}</b>${s.zoom!=1?`<span class="z">⤢${s.zoom}</span> `:''}${esc(s.text)}</div>`).join('');
   // captions
   $('tCap').innerHTML = d.captions.map(c=>`<div class="cap" style="left:${c.s*S.pps}px;width:${Math.max(2,(c.e-c.s)*S.pps-1)}px" title="${fmt(c.s)} ${esc(c.text)}">${esc(c.text)}</div>`).join('');
+  // graphics / b-roll
+  $('tOv').innerHTML = (ver?.overlays||[]).map(o=>`<div class="ov ${o.type==='broll'?'broll':''}" style="left:${o.t*S.pps}px;width:${Math.max(2,o.dur*S.pps-1)}px" title="${esc(o.id)} · ${esc(o.type)} · ${fmt(o.t)}\n${esc(o.label)}">${esc(o.id)} ${esc(o.label)}</div>`).join('')
+    + (ver?.sfx||[]).map(x=>`<div class="pin sent" style="left:${x.t*S.pps}px;top:14px;width:8px;height:8px;margin-left:-4px;border-radius:50%" title="sfx ${esc(x.name)} ${fmt(x.t)}"></div>`).join('');
   // waveform
-  $('tWave').innerHTML = ver && ver.wave ? `<img class="wave" src="${media(`projects/${d.name}/versions/${ver.wave}`)}?n=${ver.n}" style="width:${W}px">` : '';
+  $('tWave').innerHTML = ver && ver.wave ? `<img class="wave" src="${media(`${d.dir}/versions/${ver.wave}`)}?n=${ver.n}" style="width:${W}px">` : '';
   renderPins(); updatePlayhead();
 }
 function renderPins(){
@@ -352,7 +388,7 @@ function renderNotes(){
   $('noteCount').textContent = open ? `(${open})` : '';
   $('notes').innerHTML = notes.length ? notes.map(n=>`<div class="note ${n.status}">
       <span class="t" data-t="${n.t}" data-v="${n.version}">${fmt(n.t)}</span>
-      <div class="x">${esc(n.text)}<br><small>v${n.version} · ${n.status}</small></div>
+      <div class="x">${n.beat?`<b>${esc(n.beat)}</b> ${esc(n.kind||'')} `:''}${esc(n.text)}<br><small>v${n.version} · ${n.status}</small></div>
       <button class="ghost" data-done="${n.id}" title="mark done">✓</button><button class="ghost" data-del="${n.id}" title="delete">✕</button></div>`).join('')
     : '<div class="empty">Pause on a moment and press <kbd>N</kbd> to leave a note.<br>Then send all notes to Claude in one go.</div>';
   $('notes').querySelectorAll('.t').forEach(e=>e.onclick=async()=>{ if (S.data.version && String(S.data.version.n)!==e.dataset.v){ await loadProject(e.dataset.v);} seek(+e.dataset.t); });
@@ -360,7 +396,7 @@ function renderNotes(){
   $('notes').querySelectorAll('[data-del]').forEach(e=>e.onclick=async()=>{ S.data.notes=(await api('/api/notes',{project:S.proj,op:'delete',id:e.dataset.del})).notes; renderNotes(); renderPins(); });
 }
 $('bSendNotes').onclick = async ()=>{
-  const open = (S.data?.notes||[]).filter(n=>n.status==='open');
+  const open = (S.data?.notes||[]).filter(n=>n.status==='open' && !n.beat);
   if (!open.length){ toast('No open notes'); return; }
   const ver = open[0].version;
   await send(`Apply my ${open.length} note(s) on v${ver} (listed above) and render the next version. Inspect each timestamp's frames before changing it.`, open);
@@ -368,13 +404,57 @@ $('bSendNotes').onclick = async ()=>{
 };
 
 // ------------------------------------------------------------------ chat
-function showTab(t){ $('tabChat').classList.toggle('on',t==='chat'); $('tabNotes').classList.toggle('on',t==='notes');
-  $('paneChat').classList.toggle('on',t==='chat'); $('paneNotes').classList.toggle('on',t==='notes'); }
-$('tabChat').onclick=()=>showTab('chat'); $('tabNotes').onclick=()=>showTab('notes');
+function showTab(t){ for (const [k,tab,pane] of [['chat','tabChat','paneChat'],['sb','tabSB','paneSB'],['notes','tabNotes','paneNotes']]){
+    $(tab).classList.toggle('on',t===k); $(pane).classList.toggle('on',t===k); }
+  if (t==='sb') loadSB(); }
+$('tabChat').onclick=()=>showTab('chat'); $('tabNotes').onclick=()=>showTab('notes'); $('tabSB').onclick=()=>showTab('sb');
+
+// ------------------------------------------------------------------ storyboard
+async function loadSB(){
+  if (!S.proj){ $('sb').innerHTML='<div class="empty">No project yet.</div>'; return; }
+  const v = S.data?.version?.n;
+  const sb = await api('/api/storyboard?name='+encodeURIComponent(S.proj)+(v?'&v='+v:''));
+  S.sb = sb;
+  const beats = sb.beats||[];
+  $('sbInfo').textContent = beats.length ? `${beats.filter(b=>b.status==='approved').length}/${beats.length} approved` : '';
+  if (!beats.length){ $('sb').innerHTML = `<div class="empty">No storyboard yet.<br><br>Click <b>Plan / refresh beats</b> and Claude splits the video into 2–4 s beats, each with what you say, what's on screen, captions, B-roll and SFX.<br>Then approve, reject or comment on each card.</div>`; return; }
+  const row = (lbl, arr) => arr && arr.length ? `<div><small>${lbl}</small>${esc(Array.isArray(arr)?arr.join(' · '):arr)}</div>` : '';
+  $('sb').innerHTML = beats.map(b=>`<div class="card ${b.status} ${b.cut?'cutout':''}" data-id="${esc(b.id)}">
+     <div class="top">${b.thumb?`<img src="${media(b.thumb)}" data-t="${b.t0}">`:''}
+       <div class="meta"><b>${esc(b.id)} · ${esc(b.title||'')}</b><span class="st ${b.status}">${b.status}</span><br>
+         ${b.cut?'<small>cut from this version</small>':`<span class="tm" data-t="${b.t0}">${fmt(b.t0)}–${fmt(b.t1)}</span>`}
+         ${row('says', b.say)}${row('plan', b.plan)}${row('on screen', b.on_screen)}${row('captions', b.captions)}${row('b-roll', b.broll)}${row('sfx', b.sfx)}${b.zoom?.length?row('zoom', b.zoom.map(z=>z+'×')):''}
+       </div></div>
+     ${(b.feedback||[]).map(f=>`<div class="fb">✎ ${esc(f)}</div>`).join('')}
+     <div class="acts"><button data-k="approve" title="Approve">✓</button><button data-k="reject" title="Reject">✕</button>
+       <input placeholder="Feedback for this beat… (Enter)"><button data-k="feedback">Send</button></div></div>`).join('');
+  $('sb').querySelectorAll('[data-t]').forEach(e=>e.onclick=()=>seek(+e.dataset.t));
+  $('sb').querySelectorAll('.card').forEach(card=>{
+    const id = card.dataset.id, b = beats.find(x=>x.id===id), inp = card.querySelector('input');
+    const post = async (kind)=>{
+      const text = inp.value.trim();
+      if (kind==='feedback' && !text){ inp.focus(); return; }
+      if (!S.data?.version){ toast('Render a version first'); return; }
+      const r = await api('/api/notes',{project:S.proj, op:'add', version:S.data.version.n, t:b.t0||0, beat:id, kind, text});
+      S.data.notes = r.notes; inp.value=''; renderNotes(); renderPins(); loadSB();
+    };
+    card.querySelectorAll('button[data-k]').forEach(btn=>btn.onclick=()=>post(btn.dataset.k));
+    inp.onkeydown = e=>{ if(e.key==='Enter') post('feedback'); };
+  });
+}
+$('bSBplan').onclick = ()=> send('Plan the storyboard for this project: split it into 2–4 s beats (storyboard.py auto, or refresh if beats exist), give every beat a short title and a plan (what is on screen, captions, B-roll, SFX) following Brand Kit/brand-kit.md, then build it with storyboard.py build. Do not render yet.');
+$('bSBsend').onclick = async ()=>{
+  const open = (S.data?.notes||[]).filter(n=>n.status==='open' && n.beat);
+  if (!open.length){ toast('No storyboard feedback yet: approve / reject / comment on cards first'); return; }
+  await send(`Apply my storyboard feedback on v${open[0].version} (listed above): rework the rejected beats, apply the comments, keep the approved beats as they are, then render the next draft.`, open);
+  S.data.notes = (await api('/api/notes',{project:S.proj,op:'update',ids:open.map(n=>n.id),status:'sent'})).notes; renderNotes();
+};
 const CHIPS = [
   ['Learn a style', 'Analyze this reference and write a detailed style for it: <paste link or file name>. Call the style: '],
-  ['Edit new clip', 'Edit the newest clip in raw footage as a short (9:16) reel using my style. '],
-  ['Edit long video', 'Edit the newest clip in raw footage as a long-form 16:9 YouTube video using my long-form style. '],
+  ['Edit new reel', 'Edit the newest folder in Raw/ as a polished 9:16 reel following my brand kit. Show me the storyboard first. '],
+  ['Edit long video', 'Edit the newest folder in Raw/ as a long-form 16:9 YouTube video following my brand kit (portrait panel on the right, visuals left). '],
+  ['Learn from approved', 'Study my videos in Approved Videos/ and update Brand Kit/brand-kit.md with what they have in common. '],
+  ['Publish package', 'Write the publish package for the approved version: YouTube titles, description with chapters, tags, and the Instagram caption. '],
   ['What changed?', 'What did you change between the last two versions?'],
 ];
 $('chips').innerHTML = CHIPS.map((c,i)=>`<button class="chip" data-i="${i}">${c[0]}</button>`).join('');
@@ -384,11 +464,11 @@ function renderChat(hist){
   const m = $('msgs'); m.innerHTML='';
   if (!hist || !hist.length){
     m.innerHTML = `<div class="empty">Chat with Claude here. It runs the video-editor skill on this workspace.<br><br>
-      Typical flow:<br>1. “Learn a style” with a reference link<br>2. Drop a clip in <b>raw footage</b> → “Edit new clip”<br>3. Watch, press <kbd>N</kbd> to leave notes → send notes → v2</div>`;
+      Typical flow:<br>1. “Learn a style” with a reference link<br>2. Put your clip in <b>Raw/&lt;video name&gt;/</b> → “Edit new reel”<br>3. Review the <b>Storyboard</b> cards, or press <kbd>N</kbd> on the timeline for notes → next draft<br>4. <b>Approve &amp; export</b> when it's right</div>`;
     return;
   }
   hist.forEach(h=>{
-    if (h.role==='user') addMsg('user', h.text + (h.notes?.length ? '\n' + h.notes.map(n=>`• ${fmt(n.t)} ${n.text}`).join('\n') : ''));
+    if (h.role==='user') addMsg('user', h.text + (h.notes?.length ? '\n' + h.notes.map(n=>`• ${n.beat?n.beat+' '+(n.kind||'')+' ':''}${fmt(n.t)} ${n.text}`).join('\n') : ''));
     else { (h.tools||[]).slice(-6).forEach(t=>addTool(t.name, t.summary)); if (h.text) addMsg('bot', h.text); }
   });
   m.scrollTop = m.scrollHeight;
@@ -399,7 +479,7 @@ function bindTs(el){ el.querySelectorAll('.ts').forEach(s=>s.onclick=()=>seek(+s
 $('msgs').addEventListener('click', e=>{ if(e.target.classList.contains('ts')) seek(+e.target.dataset.t); });
 
 function setBusy(b){ $('busy').style.display = b ? '' : 'none'; $('bSend').style.display = b? 'none':''; $('bStop').style.display = b? '':'none';
-  ['btnDraft','btnFinal','bSendNotes'].forEach(id=>$(id).disabled=b); }
+  ['btnDraft','btnFinal','bSendNotes','bSBsend','bSBplan'].forEach(id=>$(id).disabled=b); }
 
 async function streamPost(path, body, onEvent){
   const r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
@@ -413,7 +493,7 @@ async function send(text, notes){
   text = (text ?? $('inp').value).trim(); if (!text || S.running) return;
   if (!S.ws.claude){ toast('claude CLI not found — install Claude Code first'); return; }
   showTab('chat'); if ($('msgs').querySelector('.empty')) $('msgs').innerHTML='';
-  addMsg('user', text + (notes?.length ? '\n' + notes.map(n=>`• ${fmt(n.t)} ${n.text}`).join('\n') : ''));
+  addMsg('user', text + (notes?.length ? '\n' + notes.map(n=>`• ${n.beat?n.beat+' '+(n.kind||'')+' ':''}${fmt(n.t)} ${n.text}`).join('\n') : ''));
   $('inp').value=''; S.running = true; setBusy(true);
   let bot = null, acc = '';
   const ensureBot = ()=>{ if(!bot){ bot = addMsg('bot',''); acc=''; } return bot; };
@@ -441,6 +521,19 @@ async function render(draft){
   S.running=false; setBusy(false); await loadWorkspace(); await loadProject(); toast('Render finished');
 }
 $('btnDraft').onclick = ()=>render(true); $('btnFinal').onclick = ()=>render(false);
+$('btnApprove').onclick = async ()=>{
+  const v = S.data?.version; if (!v) return;
+  if (!confirm(`Approve v${v.n} and copy it to Exports/?`)) return;
+  const r = await api('/api/approve',{project:S.proj, version:v.n});
+  toast(r.ok ? `v${v.n} exported` : 'Approve failed'); $('modalBox').textContent = r.text; $('modal').classList.add('on');
+  await loadWorkspace(); await loadProject(v.n);
+  if (r.ok && S.ws.claude && confirm('Ask Claude to add what was learned this round to the brand kit?'))
+    send(`I approved v${v.n}. Update Brand Kit/brand-kit.md "Learned from feedback" with the lasting preferences from this round's notes and storyboard feedback (with reasons), keep brand-kit.json in sync, then write the publish package.`);
+};
+$('btnQA').onclick = ()=>{ const v=S.data?.version; const b=$('modalBox');
+  if (!v?.qa?.length){ b.textContent='No QA sheet for this version (render again without --no-qa).'; }
+  else b.innerHTML = `<div class="qa"><div style="margin-bottom:8px">1 frame every ${v.qa_step}s · red box = face. Look for text over the face, overlapping text, cut-off words.</div>${v.qa.map(q=>`<img src="${media(`${S.data.dir}/versions/${q}`)}">`).join('')}</div>`;
+  $('modal').classList.add('on'); };
 $('btnReport').onclick = ()=>{ $('modalBox').textContent = S.data?.cut_report || 'No cut report yet.'; $('modal').classList.add('on'); };
 $('modal').onclick = e=>{ if(e.target.id==='modal') $('modal').classList.remove('on'); };
 

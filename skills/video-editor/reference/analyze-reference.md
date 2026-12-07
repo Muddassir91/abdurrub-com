@@ -13,6 +13,10 @@ timings, and frames. Use all three.
   talking? A punch-in?
 - **overview.jpg**: 24 frames across the whole video, left to right then top to bottom. Framing, b-roll
   frequency, caption consistency, colour, ending.
+- **seconds_NN.jpg**: one frame per second (one per N s for videos over 4 min), timestamp top-left. This is
+  the scene-by-scene read: for every second note what is on screen besides the speaker (text, which words,
+  sticker, B-roll, screen recording, zoom, layout). From it derive: how often a new visual appears, how long
+  text stays, where graphics sit relative to the face, what the first 3 s show.
 - **cuts_NN.jpg**: each row has two cuts; each cut is a pair `[before | after]`. 6 cuts per sheet, in the
   order listed under "Sampled cuts". Classify every pair:
   - **jump cut**: same framing, head or hands moved, i.e. a pause was removed
@@ -27,7 +31,7 @@ timings, and frames. Use all three.
   sentences start right at a cut.
 
 If the sheets aren't enough, extract specific frames:
-`ffmpeg -ss 12.4 -i references/x.mp4 -frames:v 1 -vf scale=540:-2 /tmp/f.jpg`, then look at the image.
+`ffmpeg -ss 12.4 -i References/x.mp4 -frames:v 1 -vf scale=540:-2 /tmp/f.jpg`, then look at the image.
 
 ## What to measure (fill every line of the style template)
 
@@ -47,7 +51,7 @@ If the sheets aren't enough, extract specific frames:
 - Size: the height of a capital letter in px. libass font size ≈ cap height × 1.4 at PlayRes. For example, a
   cap height of 60 px on 1920 → `size` 84.
 - Font look: geometric heavy sans (Montserrat ExtraBold / Arial Black), condensed (Bebas / Anton),
-  rounded, serif. Suggest a free font to put in `fonts/` and name it in `font`.
+  rounded, serif. Suggest a free font to put in `Assets/Fonts/` and name it in `font`.
 - Colour, highlight colour (the active word), stroke colour and thickness (`outline` px at PlayRes), shadow,
   box background (`box: true`, `box_color`), UPPERCASE or not, animation (`pop` / `fade` / `none`).
 
@@ -61,8 +65,15 @@ If the sheets aren't enough, extract specific frames:
 - Body: rhythm changes (the pacing curve shows whether it speeds up or slows down).
 - Ending: CTA, loop back to the start, cut on the last word?
 
-**Not reproducible yet** (write it down anyway so the user knows): b-roll over voice, motion graphics,
-emoji or sticker pops, sound effects, colour grade, transitions, multi-cam.
+**Graphics** (all reproducible with the graphics layer, `reference/graphics.md`): text pops (font, size,
+case, colours, box, where, how long, which animation), stickers/emoji (style, size, how often), B-roll (full,
+picture-in-picture, panel; how long), lower thirds and custom graphics, the landscape layout (panel?), SFX
+you can infer from the visuals (a pop with every text is the norm). Write them as rules with numbers: "a
+1–3 word lowercase text pop every ~3 s, 110 px, white with the key word in red, upper third, pop in,
+1.2 s on screen".
+
+**Not reproducible** (say so): colour grade, multi-cam angles, AI/3D footage, tracked graphics that follow
+a moving subject.
 
 ## Long-form (YouTube) references
 
@@ -70,7 +81,7 @@ The same ideas over a longer arc: cuts per minute per section, how often b-roll 
 punch-in every 20–40 s to reset attention), whether there are burned captions or just CC, chapter-like
 structure, intro length before the first real content line, pause tightness (usually looser than reels).
 
-## Mapping to styles/<name>.json
+## Mapping to Brand Kit/styles/<name>.json
 
 Only include keys that differ from the defaults (`SKILL/styles/<format>-default.json`). Example:
 
@@ -81,6 +92,23 @@ Only include keys that differ from the defaults (`SKILL/styles/<format>-default.
   "zoom": { "pattern": "alternate", "levels": [1.0, 1.18], "every": 1, "cy": 0.4 },
   "captions": { "words": 2, "font": "Montserrat ExtraBold", "size": 96, "uppercase": true,
                 "color": "#FFFFFF", "highlight": "#7CFF4F", "outline": 8, "position_y": 0.62 },
-  "audio": { "music_db": -22 }
+  "audio": { "music_db": -22 },
+  "frame": { "layout": "fill" },
+  "graphics": { "text_size": 110, "hook_clear": 3, "text": { "case": "lower", "highlight": "#D7262B" } },
+  "sfx": { "on_text": "pop", "on_broll": "whoosh" }
 }
 ```
+
+The user's identity (font, colours) belongs in `Brand Kit/brand-kit.json`, which is applied on top of every
+style:
+```json
+{ "brand": { "font": "Inter", "font_weight": 800, "case": "lower",
+             "colors": { "primary": "#D7262B", "secondary": "#1B2CF5", "accent": "#E8601C", "text": "#FFFFFF", "dark": "#111111" } },
+  "captions": { "font": "Inter", "highlight": "#D7262B", "keywords": [] } }
+```
+
+## Learning from the user's own Approved Videos
+
+Same analysis, different weight: these show what the user already likes. Compare them with each other and
+with the brand kit. What's common to all of them becomes brand-kit rules; differences become questions for
+the user ("in Day 3 the captions are yellow, in Day 5 red: which is right?").

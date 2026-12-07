@@ -16,6 +16,46 @@ CONFIG_DIR = Path.home() / ".video-editor"
 CONFIG_PATH = CONFIG_DIR / "config.json"
 WORKSPACE_MARKER = "video-editor.json"
 VIDEO_EXT = {".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi", ".mts"}
+IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"}
+AUDIO_EXT = {".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac"}
+
+# One folder layout for everything. Keys are used in code, values are what the user sees.
+DIRS = {
+    "references": "References",            # reels/videos whose editing you like (yours or others')
+    "approved": "Approved Videos",         # your finished edits; Claude learns from them too
+    "brand": "Brand Kit",                  # brand-kit.md (rules, fonts, colours) + styles/
+    "styles": "Brand Kit/styles",          # <name>.md (detailed edit prompt) + <name>.json (render settings)
+    "raw": "Raw",                          # Raw/<video name>/ = clip(s) + that video's own assets
+    "assets": "Assets",
+    "avatars": "Assets/Avatars",
+    "stickers": "Assets/Stickers",
+    "broll": "Assets/B-rolls",
+    "music": "Assets/Music",
+    "sfx": "Assets/SFX",
+    "fonts": "Assets/Fonts",
+    "logos": "Assets/Logos",
+    "projects": "Projects",                # Claude's working files: edit lists, drafts, notes
+    "exports": "Exports",                  # only approved finals
+}
+READMES = {
+    "references": "Put reels/videos whose editing style you like here (your own best ones or other creators'). "
+                  "Or just give Claude a link. Claude studies them frame by frame.",
+    "approved": "Your finished, posted edits. Claude studies these too, so your style keeps getting sharper.",
+    "brand": "brand-kit.md = your rules, fonts, colours and everything Claude learned from your feedback. "
+             "Edit it any time. styles/ = editing recipes learned from references.",
+    "raw": "One folder per video, e.g. 'Raw/Day 6 Claude Editor/'. Put the raw clip plus that video's "
+           "screenshots, screen recordings and logos inside. Originals are never modified.",
+    "assets": "Reusable stuff for every edit: Avatars, Stickers, B-rolls, Music, SFX, Fonts, Logos.",
+    "avatars": "Your avatar / cartoon images (PNG with transparent background works best).",
+    "stickers": "Stickers and emoji (PNG/GIF/WebP, transparent). One sticker style per video looks best.",
+    "broll": "Reusable B-roll clips and images.",
+    "music": "Background music you own or have rights to. Never use other creators' music.",
+    "sfx": "Sound effects. pop/click/whoosh/ding were generated for you; replace them with your own any time.",
+    "fonts": "Font files (.ttf/.otf) used for captions and text. Put your brand font here.",
+    "logos": "Logos (yours and brands you mention).",
+    "projects": "Claude's working folder: one per video (edit list, drafts v1, v2..., notes). You don't need to touch it.",
+    "exports": "Final videos. Something lands here only after you approve it.",
+}
 
 FILLERS = {"um", "umm", "uh", "uhh", "uhm", "erm", "er", "ah", "ahh", "hmm", "hm", "mm", "mmm"}
 
@@ -174,15 +214,69 @@ def find_workspace(start=None) -> Path:
     return Path(start or os.getcwd()).resolve()
 
 
+def wdir(ws: Path, key: str) -> Path:
+    return Path(ws) / DIRS[key]
+
+
 def init_workspace(root: Path) -> Path:
     root = Path(root).resolve()
-    for d in ["references", "raw footage", "export", "styles", "projects", "fonts", "music"]:
-        (root / d).mkdir(parents=True, exist_ok=True)
+    for key, rel in DIRS.items():
+        d = root / rel
+        d.mkdir(parents=True, exist_ok=True)
+        if key in READMES and not (d / "README.md").exists():
+            (d / "README.md").write_text(f"# {Path(rel).name}\n\n{READMES[key]}\n", encoding="utf-8")
+    kit = wdir(root, "brand") / "brand-kit.md"
+    if not kit.exists():
+        shutil.copy(SKILL_DIR / "templates" / "brand-kit.md", kit)
     marker = root / WORKSPACE_MARKER
     if not marker.exists():
-        marker.write_text(json.dumps({"workspace": 1, "default_style": {"short": "short-default", "long": "long-default"}},
+        marker.write_text(json.dumps({"workspace": 2, "default_style": {"short": "short-default", "long": "long-default"}},
                                      indent=2), encoding="utf-8")
+    make_default_sfx(wdir(root, "sfx"))
     return root
+
+
+SFX_RECIPES = {
+    "pop.wav": "aevalsrc='0.7*sin(2*PI*(500+1800*exp(-45*t))*t)*exp(-28*t)':s=48000:d=0.14",
+    "click.wav": "aevalsrc='0.9*(random(1)*2-1)*exp(-420*t)+0.4*sin(2*PI*3200*t)*exp(-260*t)':s=48000:d=0.04",
+    "whoosh.wav": "anoisesrc=d=0.55:c=pink:r=48000:a=0.9,bandpass=f=1400:w=1800,"
+                  "volume='0.9*sin(PI*t/0.55)*sin(PI*t/0.55)':eval=frame,afade=t=out:st=0.45:d=0.1",
+    "ding.wav": "aevalsrc='0.35*sin(2*PI*1318.5*t)*exp(-5*t)+0.18*sin(2*PI*2637*t)*exp(-7*t)':s=48000:d=1.3",
+    "riser.wav": "aevalsrc='0.25*sin(2*PI*(200+900*t*t)*t)*(t/1.2)':s=48000:d=1.2,afade=t=out:st=1.1:d=0.1",
+}
+
+
+def make_default_sfx(d: Path):
+    if not find_tool("ffmpeg"):
+        return
+    d.mkdir(parents=True, exist_ok=True)
+    for name, src in SFX_RECIPES.items():
+        out = d / name
+        if not out.exists():
+            subprocess.run([find_tool("ffmpeg"), "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "lavfi",
+                            "-i", src, "-ac", "2", str(out)], capture_output=True)
+
+
+def find_asset(ws: Path, ref: str, kind: str | None = None) -> Path | None:
+    """Resolve an asset reference: absolute path, path relative to the workspace, or a bare name searched
+    under Assets/ (and the per-video Raw folder). 'pop' finds Assets/SFX/pop.wav."""
+    if not ref:
+        return None
+    p = Path(ref)
+    if p.is_absolute() and p.exists():
+        return p
+    if (ws / p).exists():
+        return ws / p
+    roots = [wdir(ws, kind)] if kind else []
+    roots += [wdir(ws, "assets"), wdir(ws, "raw")]
+    stem = p.stem.lower()
+    for r in roots:
+        if not r.exists():
+            continue
+        for f in r.rglob("*"):
+            if f.is_file() and (f.name.lower() == p.name.lower() or f.stem.lower() == stem):
+                return f
+    return None
 
 
 def safe_name(s: str) -> str:
@@ -191,11 +285,11 @@ def safe_name(s: str) -> str:
 
 
 def project_dir(ws: Path, name: str) -> Path:
-    return ws / "projects" / name
+    return wdir(ws, "projects") / name
 
 
 def resolve_project(ws: Path, name: str | None) -> Path:
-    projects = ws / "projects"
+    projects = wdir(ws, "projects")
     if name:
         p = projects / name
         if not (p / "edit.json").exists():
@@ -246,24 +340,32 @@ def deep_merge(base: dict, over: dict) -> dict:
 
 
 def load_style(ws: Path, name: str | None, fmt: str) -> dict:
-    """Style = built-in <fmt>-default.json, overlaid with workspace styles/<name>.json if present."""
+    """Style = built-in <fmt>-default.json, overlaid with Brand Kit/styles/<name>.json if present."""
     base = load_json(SKILL_DIR / "styles" / f"{fmt}-default.json", {})
+    sd = wdir(ws, "styles")
     if name and name != f"{fmt}-default":
-        user = load_json(ws / "styles" / f"{name}.json")
+        user = load_json(sd / f"{name}.json")
         if user is None:
             user = load_json(SKILL_DIR / "styles" / f"{name}.json", {})
         base = deep_merge(base, user or {})
     elif name:
-        user = load_json(ws / "styles" / f"{name}.json")
+        user = load_json(sd / f"{name}.json")
         if user:
             base = deep_merge(base, user)
+    # brand-kit.json (fonts/colours/global rules) sits on top of every style
+    brand = load_json(wdir(ws, "brand") / "brand-kit.json")
+    if brand:
+        base = deep_merge(base, brand)
     return base
+
+
+SETTING_KEYS = ("output", "captions", "audio", "cut", "zoom", "frame", "graphics", "sfx", "brand")
 
 
 def effective_settings(ws: Path, edl: dict) -> dict:
     """Merge style + per-project overrides in edit.json."""
     st = load_style(ws, edl.get("style"), edl.get("format", "short"))
-    for k in ("output", "captions", "audio", "cut", "zoom"):
+    for k in SETTING_KEYS:
         if isinstance(edl.get(k), dict):
             st[k] = deep_merge(st.get(k, {}), edl[k])
     return st

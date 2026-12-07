@@ -23,6 +23,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vecommon as vc  # noqa: E402
+import storyboard  # noqa: E402
 
 WS: Path = Path(".")
 UI = vc.SKILL_DIR / "dashboard" / "index.html"
@@ -47,25 +48,42 @@ def list_files(d: Path, exts=None):
     return out
 
 
+def raw_folders():
+    raw = vc.wdir(WS, "raw")
+    out = []
+    if not raw.exists():
+        return out
+    for d in sorted(raw.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True):
+        if d.is_dir():
+            vids = [p for p in d.rglob("*") if p.is_file() and p.suffix.lower() in vc.VIDEO_EXT]
+            out.append({"name": d.name, "path": d.relative_to(WS).as_posix(), "videos": len(vids),
+                        "files": sum(1 for p in d.rglob("*") if p.is_file() and p.name != "README.md")})
+        elif d.suffix.lower() in vc.VIDEO_EXT:
+            out.append({"name": d.name, "path": d.relative_to(WS).as_posix(), "videos": 1, "files": 1})
+    return out
+
+
 def workspace_data():
     projects = []
-    for p in sorted((WS / "projects").glob("*"), key=lambda p: (p / "edit.json").stat().st_mtime
+    for p in sorted(vc.wdir(WS, "projects").glob("*"), key=lambda p: (p / "edit.json").stat().st_mtime
                     if (p / "edit.json").exists() else 0, reverse=True):
         edl = vc.load_json(p / "edit.json")
         if edl:
             vs = vc.versions(p)
             projects.append({"name": p.name, "format": edl.get("format"), "versions": len(vs),
                              "latest": vs[-1]["n"] if vs else None})
-    styles = sorted({p.stem for p in (WS / "styles").glob("*.json")} | {p.stem for p in (WS / "styles").glob("*.md")})
+    sdirs = [vc.wdir(WS, "styles"), vc.SKILL_DIR / "styles"]
+    styles = sorted({p.stem for d in sdirs if d.exists() for p in d.glob("*.json")})
     return {"root": str(WS), "projects": projects,
-            "raw": list_files(WS / "raw footage", vc.VIDEO_EXT),
-            "references": list_files(WS / "references", vc.VIDEO_EXT),
-            "exports": list_files(WS / "export", {".mp4", ".mov"}),
+            "raw": raw_folders(),
+            "references": list_files(vc.wdir(WS, "references"), vc.VIDEO_EXT),
+            "approved": list_files(vc.wdir(WS, "approved"), vc.VIDEO_EXT),
+            "exports": list_files(vc.wdir(WS, "exports"), {".mp4", ".mov"}),
             "styles": styles, "claude": bool(shutil.which("claude") or vc.load_config().get("claude"))}
 
 
 def project_data(name: str, v: str | None):
-    proj = WS / "projects" / name
+    proj = vc.wdir(WS, "projects") / name
     edl_cur = vc.load_json(proj / "edit.json")
     if not edl_cur:
         return {"error": "no such project"}
@@ -87,7 +105,8 @@ def project_data(name: str, v: str | None):
     chunks = vc.caption_chunks(words, st.get("captions", {}))
     report = proj / "cut_report.md"
     return {
-        "name": name, "format": edl_cur.get("format"), "style": edl_cur.get("style"),
+        "name": name, "dir": proj.relative_to(WS).as_posix(), "format": edl_cur.get("format"),
+        "beats": len(edl_cur.get("beats") or []), "style": edl_cur.get("style"),
         "sources": edl_cur.get("sources"), "versions": vs, "version": sel,
         "fps": fps, "width": st["output"]["width"], "height": st["output"]["height"],
         "layout": lay, "duration": lay[-1]["end"] if lay else 0,
@@ -103,12 +122,12 @@ def project_data(name: str, v: str | None):
 
 def stamp(name: str | None):
     parts = []
-    for p in [WS / "raw footage", WS / "export", WS / "references", WS / "projects"]:
+    for p in [vc.wdir(WS, k) for k in ("raw", "exports", "references", "approved", "projects")]:
         if p.exists():
             parts.append(p.stat().st_mtime_ns)
     if name:
-        proj = WS / "projects" / name
-        for f in ["edit.json", "notes.json", "cut_report.md", "versions"]:
+        proj = vc.wdir(WS, "projects") / name
+        for f in ["edit.json", "notes.json", "cut_report.md", "versions", "storyboard.json"]:
             if (proj / f).exists():
                 parts.append((proj / f).stat().st_mtime_ns)
     return str(hash(tuple(parts)))
@@ -117,7 +136,7 @@ def stamp(name: str | None):
 def save_chat(name, entry):
     if not name:
         return
-    p = WS / "projects" / name / "dashboard_chat.json"
+    p = vc.wdir(WS, "projects") / name / "dashboard_chat.json"
     if not p.parent.exists():
         return
     hist = vc.load_json(p, [])
@@ -133,8 +152,8 @@ def build_prompt(body: dict) -> str:
              "and concrete, they see your tool calls live.]",
              f"Use the video-editor skill. Its scripts are in: {vc.SKILL_DIR / 'scripts'}",
              f"Workspace root (current directory): {WS}"]
-    if name and (WS / "projects" / name / "edit.json").exists():
-        proj = WS / "projects" / name
+    if name and (vc.wdir(WS, "projects") / name / "edit.json").exists():
+        proj = vc.wdir(WS, "projects") / name
         vs = vc.versions(proj)
         edl = vc.load_json(proj / "edit.json")
         lines.append(f"Active project: {name} (format {edl.get('format')}, style {edl.get('style')}, "
@@ -143,13 +162,17 @@ def build_prompt(body: dict) -> str:
             lines.append(f"The user is viewing v{body['version']} with the playhead at "
                          f"{vc.fmt_time(float(body.get('t') or 0))}. Timestamps they give refer to v{body['version']}.")
     else:
-        lines.append("No project selected yet. Raw footage: " +
-                     ", ".join(f["name"] for f in list_files(WS / "raw footage", vc.VIDEO_EXT)[:10]))
+        lines.append("No project selected yet. Video folders in Raw/: " +
+                     ", ".join(f["name"] for f in raw_folders()[:10]))
     notes = body.get("notes") or []
     if notes:
         lines.append("Timestamped notes to apply (each refers to the version shown):")
-        for n in sorted(notes, key=lambda n: -float(n["t"])):
-            lines.append(f"- v{n.get('version')} {vc.fmt_time(float(n['t']))}: {n['text']}")
+        for n in sorted(notes, key=lambda n: -float(n.get("t") or 0)):
+            where = f"beat {n['beat']} ({vc.fmt_time(float(n.get('t') or 0))})" if n.get("beat") \
+                else vc.fmt_time(float(n.get("t") or 0))
+            lines.append(f"- v{n.get('version')} {where} [{n.get('kind', 'note')}]: {n.get('text') or '(no text)'}")
+        lines.append("Apply them (latest timestamp first). For every note, also decide whether it is a lasting "
+                     "preference; if so, add it to Brand Kit/brand-kit.md under 'Learned from feedback' with the reason.")
     lines.append("When you change the edit, finish by rendering a new version with render.py --note \"...\".")
     lines.append("")
     lines.append("User: " + body.get("message", ""))
@@ -174,7 +197,7 @@ def stream_claude(handler, body):
     if name in PROCS:
         handler.sse({"kind": "error", "text": "Claude is already working on this project. Press Stop first."})
         return
-    state_p = WS / "projects" / name / "dashboard.json" if name else WS / ".dashboard.json"
+    state_p = vc.wdir(WS, "projects") / name / "dashboard.json" if name else WS / ".dashboard.json"
     state = vc.load_json(state_p, {}) or {}
     cmd = [claude, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
            "--permission-mode", "acceptEdits", "--add-dir", str(vc.SKILL_DIR), "--allowedTools", ALLOWED_TOOLS]
@@ -322,6 +345,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(workspace_data())
             if u.path == "/api/project":
                 return self.send_json(project_data(q.get("name", ""), q.get("v")))
+            if u.path == "/api/storyboard":
+                proj = vc.wdir(WS, "projects") / q.get("name", "")
+                if not (proj / "edit.json").exists():
+                    return self.send_json({"error": "no such project"}, 404)
+                return self.send_json(storyboard.cards(WS, proj, q.get("v"), thumbs=True))
             if u.path == "/api/poll":
                 return self.send_json({"stamp": stamp(q.get("name")), "busy": q.get("name") in PROCS})
             if u.path.startswith("/media/"):
@@ -349,20 +377,33 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": True})
             if u.path == "/api/notes":
                 return self.send_json(self.notes(b))
+            if u.path == "/api/approve":
+                cmd = [sys.executable, str(vc.SKILL_DIR / "scripts" / "project.py"), "--root", str(WS), "approve",
+                       "--project", b.get("project", "")]
+                if b.get("version"):
+                    cmd += ["--version", str(b["version"])]
+                r = subprocess.run(cmd, cwd=str(WS), capture_output=True, text=True, encoding="utf-8", errors="replace")
+                return self.send_json({"ok": r.returncode == 0, "text": (r.stdout + r.stderr).strip()})
             self.send_error(404)
         except (BrokenPipeError, ConnectionResetError):
             pass
 
     def notes(self, b):
-        proj = WS / "projects" / b.get("project", "")
+        proj = vc.wdir(WS, "projects") / b.get("project", "")
         if not proj.exists():
             return {"error": "no project"}
         with LOCK:
             notes = vc.load_json(proj / "notes.json", [])
             op = b.get("op", "add")
             if op == "add":
-                notes.append({"id": uuid.uuid4().hex[:8], "version": b.get("version"), "t": float(b["t"]),
-                              "text": b["text"].strip(), "status": "open", "created": time.strftime("%Y-%m-%d %H:%M")})
+                n = {"id": uuid.uuid4().hex[:8], "version": b.get("version"), "t": float(b.get("t") or 0),
+                     "text": (b.get("text") or "").strip(), "status": "open", "created": time.strftime("%Y-%m-%d %H:%M")}
+                if b.get("beat"):
+                    n["beat"] = b["beat"]
+                    n["kind"] = b.get("kind", "feedback")
+                    if n["kind"] == "approve" and not n["text"]:
+                        n["status"] = "done"  # an approval needs no work
+                notes.append(n)
             elif op == "update":
                 for n in notes:
                     if n["id"] in (b.get("ids") or [b.get("id")]):

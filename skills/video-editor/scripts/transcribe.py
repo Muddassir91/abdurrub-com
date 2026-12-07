@@ -2,7 +2,7 @@
 """Word-level transcription with whisper.cpp (preferred), faster-whisper or openai-whisper.
 
   python transcribe.py --project NAME            # all sources of the project (skips ones already done)
-  python transcribe.py --src "raw footage/a.mp4" --out a.json
+  python transcribe.py --src "Raw/My Video/clip.mp4" --out a.json
   options: --lang en|auto  --force
 
 Output JSON: {"src", "backend", "lang", "duration", "words": [{"w","s","e"}]}

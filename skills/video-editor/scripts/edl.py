@@ -20,6 +20,19 @@ version (default: latest).
   caption  --replace WORD NEW                        global spelling fix in captions
   caption  --set key=value ...                        global caption style (size, font, words, color...)
   word     --at T --text NEW                          fix one transcribed word at output time T
+  overlay  list                                       overlays with output times + warnings (face, hook)
+  overlay  add --at T --dur 1.5 type=text text="3 *free* tools" pos=upper anim=pop
+  overlay  add --at T --dur 2 type=broll file=screenrec.mp4 mode=full
+  overlay  add --at T --json '{"type":"html","html":"<div>...</div>","css":"..."}'
+  overlay  set --id o3 [--at T] [--dur D] key=value ...   (key=null removes a key)
+  overlay  rm  --id o3
+           (--at is output time; it's stored as a SOURCE anchor so it stays on the same word. --fixed pins it
+            to output time instead, for intros/outros)
+  face     --x 0.3 --y 0.15 --w 0.4 --h 0.35 | --clear   face box (fractions) graphics must avoid
+  grid     --at T [--source]                          frame with a labelled 10% grid, to measure positions
+  music    set --file NAME [--db -24] [--start S] [--hook-db 4 --hook-seconds 5]
+  music    cue --at T --dur 2 --db 6                  louder/quieter (+/- dB) for a moment (a drop, a reveal)
+  music    off
   reset    --version N                                edit.json := that version's edit list
   undo                                                restore edit.json.bak (one level)
 """
@@ -326,6 +339,146 @@ def cmd_word(ctx, a):
     vc.die("word not found in transcript")
 
 
+# ----------------------------------------------------------------------------- overlays, face, music
+
+def anchor(ctx, t):
+    """Output time -> source anchor {src, at} (so the item stays on the same word after re-cuts)."""
+    loc = vc.locate(ctx.edl, ctx.fps, t)
+    if not loc:
+        vc.die("time outside the timeline")
+    return {"src": loc["seg"]["src"], "at": round(loc["src_time"], 3)}
+
+
+def find_overlay(ctx, oid):
+    for i, o in enumerate(ctx.edl.get("overlays") or []):
+        if o.get("id") == oid:
+            return i, o
+    vc.die(f"no overlay {oid}. Use: edl.py overlay list")
+
+
+def cmd_overlay(ctx, a):
+    import json
+    import graphics as gx
+    ovs = ctx.edl.setdefault("overlays", [])
+    if a.op == "list":
+        items, warns = gx.resolved(ctx.ws, ctx.edl, ctx.st, ctx.fps)
+        shown = {it["ov"]["id"] for it in items}
+        for it in items:
+            o = it["ov"]
+            label = o.get("text") or o.get("file") or o.get("label") or ("<html>" if o.get("html") else "")
+            print(f"{o['id']:5s} {vc.fmt_time(it['t'])}-{vc.fmt_time(it['t'] + it['dur'])}  {o.get('type', 'text'):8s} "
+                  f"{str(label)[:50]}  pos={o.get('pos', '')}{' x=%s' % o['x'] if 'x' in o else ''} anim={o.get('anim', '')}")
+        for o in ovs:
+            if o.get("id") not in shown:
+                print(f"{o.get('id'):5s} (not shown{': disabled' if o.get('disabled') else ''})")
+        for w in warns:
+            print("WARNING:", w)
+        return
+    if a.op == "add":
+        ov = json.loads(a.json) if a.json else {}
+        ov.update(parse_kv(a.pairs or []))
+        if a.at is not None:
+            ov.update(anchor(ctx, vc.parse_time(a.at)) if not a.fixed else {"t": vc.parse_time(a.at)})
+        elif "at" not in ov and "t" not in ov:
+            vc.die("give --at T (output time)")
+        if a.dur:
+            ov["dur"] = a.dur
+        ov.setdefault("type", "text")
+        used = {o.get("id") for o in ovs}
+        n = len(ovs) + 1
+        while f"o{n}" in used:
+            n += 1
+        ov.setdefault("id", f"o{n}")
+        ovs.append(ov)
+        return ctx.save(f"overlay {ov['id']} added at {a.at}: {ov.get('type')} {ov.get('text') or ov.get('file') or ''}")
+    i, ov = find_overlay(ctx, a.id)
+    if a.op == "rm":
+        ovs.pop(i)
+        return ctx.save(f"overlay {a.id} removed")
+    if a.op == "set":
+        if a.json:
+            ov.update(json.loads(a.json))
+        kv = parse_kv(a.pairs or [])
+        for k in [k for k, v in kv.items() if v is None]:
+            ov.pop(k, None)
+            kv.pop(k)
+        ov.update(kv)
+        if a.at is not None:
+            for k in ("src", "at", "t"):
+                ov.pop(k, None)
+            ov.update(anchor(ctx, vc.parse_time(a.at)) if not a.fixed else {"t": vc.parse_time(a.at)})
+        if a.dur:
+            ov["dur"] = a.dur
+        return ctx.save(f"overlay {a.id} updated: {kv}{' moved to ' + a.at if a.at else ''}")
+
+
+def cmd_face(ctx, a):
+    if a.clear:
+        ctx.edl["face_box"] = None
+        return ctx.save("face box cleared")
+    box = {"x": a.x, "y": a.y, "w": a.w, "h": a.h}
+    if None in box.values():
+        vc.die("give --x --y --w --h (fractions of the output frame; use `edl.py grid --at T` to measure)")
+    ctx.edl["face_box"] = box
+    ctx.save(f"face box set: {box}")
+
+
+def cmd_grid(ctx, a):
+    """A frame of the latest render (or source) with a labelled 10% grid, to measure positions/face box."""
+    t = vc.parse_time(a.at)
+    vs = vc.versions(ctx.proj)
+    if vs and not a.source:
+        path, tt = ctx.ws / vs[-1]["file"], t
+    else:
+        loc = vc.locate(ctx.edl, ctx.fps, t)
+        if not loc:
+            vc.die("time outside the timeline")
+        path, tt = vc.src_path(ctx.ws, ctx.edl, loc["seg"]["src"]), loc["src_time"]
+    out = ctx.proj / "inspect" / f"grid_{t:.2f}.jpg"
+    out.parent.mkdir(exist_ok=True)
+    labels = []
+    for k in range(1, 10):
+        labels.append(f"drawtext=text='{k / 10:.1f}':x=w*{k / 10}+4:y=4:fontcolor=yellow:fontsize=h/40:box=1:boxcolor=black@0.6")
+        labels.append(f"drawtext=text='{k / 10:.1f}':x=4:y=h*{k / 10}+4:fontcolor=yellow:fontsize=h/40:box=1:boxcolor=black@0.6")
+    vf = "drawgrid=w=iw/10:h=ih/10:t=2:c=yellow@0.7," + ",".join(labels) + ",scale=720:-2"
+    face = ctx.edl.get("face_box")
+    if face and not a.source:
+        vf = (f"drawbox=x=iw*{face['x']}:y=ih*{face['y']}:w=iw*{face['w']}:h=ih*{face['h']}:color=red@0.9:t=6,") + vf
+    vc.ff(["-ss", f"{tt:.3f}", "-i", str(path), "-frames:v", "1", "-vf", vf, "-q:v", "3", str(out)])
+    print(f"grid image: {out}\n(x and y are fractions of the frame: 0 = left/top, 1 = right/bottom"
+          + ("; red box = current face_box)" if face and not a.source else ")"))
+
+
+def cmd_music(ctx, a):
+    m = ctx.edl.get("music") or {}
+    if isinstance(m, str):
+        m = {"file": m}
+    if a.op == "set":
+        if a.file:
+            p = vc.find_asset(ctx.ws, a.file, "music")
+            if not p:
+                vc.die(f"'{a.file}' not found in Assets/Music (or anywhere in Assets/Raw)")
+            m["file"] = p.relative_to(ctx.ws).as_posix() if p.is_relative_to(ctx.ws) else str(p)
+        for k in ("db", "start"):
+            if getattr(a, k) is not None:
+                m[k] = getattr(a, k)
+        if a.hook_db is not None:
+            m["hook_boost"] = {"db": a.hook_db, "seconds": a.hook_seconds}
+        ctx.edl["music"] = m
+        return ctx.save(f"music: {m}")
+    if a.op == "off":
+        ctx.edl["music"] = None
+        return ctx.save("music removed")
+    if a.op == "cue":
+        if not m.get("file"):
+            vc.die("no music set; first: edl.py music set --file NAME")
+        c = anchor(ctx, vc.parse_time(a.at))
+        c.update({"dur": a.dur or 2.0, "db": a.db if a.db is not None else -10})
+        m.setdefault("cues", []).append(c)
+        ctx.edl["music"] = m
+        return ctx.save(f"music cue at {a.at}: {c['db']:+g} dB for {c['dur']}s")
+
+
 def cmd_reset(ctx, a):
     edl = vc.version_edl(ctx.proj, a.version)
     ctx.edl = edl
@@ -368,11 +521,28 @@ def main():
     p.add_argument("--position-y", type=float); p.add_argument("--replace", nargs=2)
     p.add_argument("--set", nargs="+")
     p = sub.add_parser("word"); p.add_argument("--at", required=True); p.add_argument("--text", required=True)
+    p = sub.add_parser("overlay"); p.add_argument("op", choices=["list", "add", "set", "rm"])
+    p.add_argument("--id"); p.add_argument("--at"); p.add_argument("--dur", type=float)
+    p.add_argument("--json", help="overlay fields as JSON (for html, style, etc.)")
+    p.add_argument("--fixed", action="store_true", help="pin to output time instead of the spoken word")
+    p.add_argument("pairs", nargs="*")
+    p = sub.add_parser("face"); p.add_argument("--clear", action="store_true")
+    for k in ("x", "y", "w", "h"):
+        p.add_argument(f"--{k}", type=float)
+    p = sub.add_parser("grid"); p.add_argument("--at", required=True); p.add_argument("--source", action="store_true")
+    p = sub.add_parser("music"); p.add_argument("op", choices=["set", "cue", "off"])
+    p.add_argument("--file"); p.add_argument("--db", type=float); p.add_argument("--start", type=float)
+    p.add_argument("--hook-db", type=float); p.add_argument("--hook-seconds", type=float, default=5)
+    p.add_argument("--at"); p.add_argument("--dur", type=float)
     p = sub.add_parser("reset"); p.add_argument("--version", required=True)
     sub.add_parser("undo")
     a = ap.parse_args()
     if a.cmd in ("delete", "nudge", "set") and not (a.seg or a.at):
         vc.die("give --seg ID or --at TIME")
+    if a.cmd == "overlay" and a.op in ("set", "rm") and not a.id:
+        vc.die("give --id (see: edl.py overlay list)")
+    if a.cmd == "music" and a.op == "cue" and not a.at:
+        vc.die("give --at T")
     ctx = Ctx(a)
     globals()["cmd_" + a.cmd](ctx, a)
 

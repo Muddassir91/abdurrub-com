@@ -9,9 +9,13 @@ Produces references/NAME/analysis/:
   analysis.json        same, machine readable (all cut timestamps)
   overview.jpg         24 frames across the whole video
   hook.jpg             first 3 seconds, every 0.5 s (how the video opens)
+  seconds_01.jpg ...   1 frame per second (1 per N s for long videos), timestamp on each frame: what is on
+                       screen when (text, stickers, B-roll, zooms). The main sheets for a scene-by-scene read.
   cuts_01.jpg ...      frame BEFORE | AFTER for each sampled cut, 2 cuts per row, in time order
   transcript.json/.txt words with timings (if whisper is set up)
-Then LOOK at every image and write styles/NAME.md + styles/NAME.json (see reference/analyze-reference.md).
+A file inside "Approved Videos/" is analysed in place (Approved Videos/NAME/analysis/), as your own
+polished example: learn from it into the brand kit.
+Then LOOK at every image and write Brand Kit/styles/NAME.md + .json (see reference/analyze-reference.md).
 """
 import argparse
 import json
@@ -127,7 +131,7 @@ def main():
     a = ap.parse_args()
 
     ws = vc.find_workspace(a.root)
-    refs = ws / "references"
+    refs = vc.wdir(ws, "references")
     is_url = re.match(r"^https?://", a.source)
     name = vc.safe_name(a.name or ("ref-" + re.sub(r"\W+", "-", a.source.split("?")[0].rstrip("/").split("/")[-1])
                                    if is_url else Path(a.source).stem))
@@ -137,7 +141,8 @@ def main():
         video = Path(a.source).resolve()
         if not video.exists():
             vc.die(f"not found: {video}")
-    out = refs / name / "analysis"
+    approved = vc.wdir(ws, "approved").resolve()
+    out = ((approved if approved in video.parents else refs) / name / "analysis")
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
@@ -168,6 +173,18 @@ def main():
         grab(video, t, tmp / f"h{i:04d}.jpg", tw)
     vc.ff(["-framerate", "1", "-i", str(tmp / "h%04d.jpg"), "-vf", f"tile={len(hook_ts)}x1:padding=4:color=white",
            "-frames:v", "1", "-q:v", "4", str(out / "hook.jpg")])
+    # 1 fps sheets with a timestamp burned on each frame
+    step = 1 if dur <= 240 else int(-(-dur // 240))
+    cols, rows = (8, 4) if vertical else (6, 5)
+    stamp = ("drawtext=text='%{pts\\:hms}':x=6:y=6:fontsize=h/14:fontcolor=white:box=1:boxcolor=black@0.65"
+             f",scale={int(tw * 0.8)}:-2")
+    try:
+        vc.ff(["-i", str(video), "-vf", f"fps=1/{step},setpts=N*{step}/TB,{stamp},tile={cols}x{rows}:padding=4:color=white",
+               "-q:v", "4", str(out / "seconds_%02d.jpg")])
+    except SystemExit:  # ffmpeg without drawtext: same sheets, no timestamps
+        vc.ff(["-i", str(video), "-vf", f"fps=1/{step},scale={int(tw * 0.8)}:-2,tile={cols}x{rows}:padding=4:color=white",
+               "-q:v", "4", str(out / "seconds_%02d.jpg")])
+    seconds = sorted(p.name for p in out.glob("seconds_*.jpg"))
     sample = cuts
     if len(cuts) > a.max_pairs:
         step = len(cuts) / a.max_pairs
@@ -220,7 +237,8 @@ def main():
                                     "median": round(statistics.median(shots), 2) if shots else dur,
                                     "min": min(shots) if shots else dur, "max": max(shots) if shots else dur},
             "cuts_per_minute": round(len(cuts) / max(dur, 1) * 60, 1), "cuts_per_tenth": buckets,
-            "speech": speech, "sheets": {"overview": "overview.jpg", "hook": "hook.jpg", "cuts": sheets},
+            "speech": speech, "sheets": {"overview": "overview.jpg", "hook": "hook.jpg", "cuts": sheets, "seconds": seconds,
+                       "seconds_step": step, "seconds_per_sheet": cols * rows},
             "sampled_cuts": [c["t"] for c in sample]}
     vc.save_json(out / "analysis.json", data)
 
@@ -241,6 +259,8 @@ def main():
                       f"between words {speech['between_words_mean_db']} dB)")
     md += ["", "## Images to look at (in this order)", "", "- hook.jpg: 0.0s to 3.0s every 0.5s",
            "- overview.jpg: 24 evenly spaced frames, left-to-right, top-to-bottom",
+           f"- {', '.join(seconds)}: 1 frame every {step}s ({cols * rows} per sheet, timestamp top-left). "
+           "Use these for the scene-by-scene plan: what text/sticker/B-roll/zoom is on screen each second.",
            f"- {', '.join(sheets) or '(no cuts)'}: each row = 2 cuts, each cut = [before | after]; "
            "6 cuts per sheet in time order. Cut times below."]
     md += ["", "## Sampled cuts (sheet order)", ""]
@@ -251,7 +271,7 @@ def main():
         md += ["", "Transcript with timings: transcript.txt"]
     (out / "analysis.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     print("\n".join(md[:12]))
-    print(f"\nanalysis written to {out}\nNEXT: read analysis.md, then look at hook.jpg, overview.jpg and every cuts_*.jpg")
+    print(f"\nanalysis written to {out}\nNEXT: read analysis.md, then look at hook.jpg, overview.jpg, every seconds_*.jpg and every cuts_*.jpg")
 
 
 if __name__ == "__main__":

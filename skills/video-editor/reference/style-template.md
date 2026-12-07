@@ -1,4 +1,4 @@
-# Style template (styles/<name>.md)
+# Style template (Brand Kit/styles/<name>.md)
 
 Copy this structure. Every bullet gets a concrete number or a concrete instruction. This file is the
 "detailed prompt" you follow on every edit in this style, so write it to your future self.
@@ -31,16 +31,24 @@ One-line summary: <e.g. "fast, punchy talking-head reel: jump cut every ~1.3 s, 
 - Position: centre at <62%> of height (inside the safe zone), animation <pop / none>
 - Emphasis words: <how they're treated, if at all>
 
+## Graphics (seconds_NN.jpg)
+- New visual every <x s>; first graphic at <x s> (hook clean?)
+- Text pops: <1–3 words>, <lowercase>, <110 px>, <white, key word #D7262B>, <box?>, position <upper third>, anim <pop>, on screen <1.2 s>
+- Stickers: <style: flat emoji / 3D / avatar>, <w 0.22>, how often <~1 per 8 s>, where <beside the head, never on it>
+- B-roll: <full / pip / panel>, <x per minute>, <2–3 s each>; screen recordings for demos
+- Custom graphics: <lower third on first mention of a name, counters for lists, ...>
+- Layout (landscape): <fill / panel-right, panel width 0.42>
+
 ## Audio
-- Voice normalised to <-14> LUFS
-- Music: <none / bed at -24 dB under voice, ducked>; style of music: <guess / unknown>
-- SFX: <whooshes on punch-ins (not reproducible yet)>
+- Voice normalised to <-14> LUFS; voice tone <natural / bright / heavily compressed>
+- Music: <none / bed ~15 dB under voice, louder in the first 5 s>; style of music: <guess / unknown>
+- SFX: <pop on every text, whoosh on B-roll, riser before the reveal>
 
 ## Ending
 - <cut right on the last word / CTA line "follow for part 2" / loops to the start>
 
-## Not reproducible yet (tell the user)
-- <b-roll over voice at 0:07, 0:15 …; emoji pops; colour grade (warm, high contrast)>
+## Not reproducible (tell the user)
+- <colour grade (warm, high contrast); second camera angle; tracked graphics>
 
 ## Editor's checklist for this style
 1. <the 5–8 things to verify before rendering, e.g. "no shot longer than 3 s in the first 10 s">
